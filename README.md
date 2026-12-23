@@ -5,13 +5,36 @@ historial del portapapeles y modo para evitar la suspensión.
 
 ## Instalar
 
-    ./build.sh --instalar
+### Con el .dmg
 
-Sin `--instalar` solo deja la app en `dist/Toolbar.app`.
+1. Abre `Toolbar-1.1.1.dmg` y arrastra **Toolbar** a **Applications**.
+2. Expulsa el disco y abre Toolbar desde Aplicaciones. No sale en el Dock: aparece en la barra de menús.
+3. Si quieres, activa «Abrir al iniciar sesión» en el panel.
+
+La app no está notarizada por Apple. Si descargaste el .dmg o te lo enviaron, macOS la bloqueará la
+primera vez. Si confías en quien te lo dio, ve a Ajustes del Sistema > Privacidad y seguridad y pulsa
+**Abrir igualmente**.
+
+### Desde el código
+
+Requiere Xcode.
+
+    ./build.sh --instalar   # compila, copia a /Applications y abre la app
+    ./build.sh --dmg        # crea dist/Toolbar-1.1.1.dmg (Apple Silicon e Intel)
+    ./build.sh              # solo compila dist/Toolbar.app
+
+### Actualizar o desinstalar
+
+Para actualizar, sal de Toolbar y reemplaza la app en Aplicaciones. Para desinstalarla, desactiva
+«Abrir al iniciar sesión», pulsa «Salir» y mueve la app a la Papelera. Si añadiste la regla opcional
+de `purge`, quítala también (ver abajo).
 
 ## Liberar memoria
 
-- **Cerrar apps** (botón ✕): es lo que de verdad reduce la RAM usada. La app puede pedirte guardar
+Pulsa **Liberar RAM**, marca las apps que quieras cerrar y elige si vaciar también la caché. Al terminar
+verás la RAM usada y libre, antes y después.
+
+- **Cerrar apps** (ahí o con el botón ✕ de la lista): es lo que de verdad reduce la RAM usada. La app puede pedirte guardar
   antes de cerrarse. Con clic derecho aparece «Forzar salida…», que descarta lo no guardado.
 - **Vaciar caché**: ejecuta `/usr/sbin/purge`. Sube la memoria «libre», pero no la presión real:
   macOS ya recupera esa caché cuando la necesita, y lo que uses después puede tardar más en abrir.

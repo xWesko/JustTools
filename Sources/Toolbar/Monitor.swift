@@ -15,7 +15,7 @@ final class Monitor: ObservableObject {
     @Published private(set) var cpuHistory: [Double] = []
     @Published private(set) var memory = MemoryInfo()
     @Published private(set) var apps: [AppUsage] = []
-    @Published private(set) var isPurging = false
+    @Published private(set) var isFreeing = false
     @Published private(set) var message: String?
     @Published private(set) var opensAtLogin = SMAppService.mainApp.status == .enabled
     @Published private(set) var downloadRate: Double = 0
@@ -82,21 +82,44 @@ final class Monitor: ObservableObject {
         if panelVisible { apps = processes.sample() }
     }
 
-    func purgeCache() {
-        guard !isPurging else { return }
-        isPurging = true
+    /// Apps que se pueden cerrar, de mayor a menor RAM.
+    var closableApps: [AppUsage] {
+        Array(apps.filter(\.canQuit).sorted { $0.memory > $1.memory }.prefix(Self.visibleApps))
+    }
+
+    /// Cierra las apps elegidas (sin forzarlas), vacía la caché si se pidió e informa del resultado.
+    func freeMemory(closing selected: [AppUsage], purgeCache: Bool) async {
+        guard !isFreeing else { return }
+        isFreeing = true
         message = nil
-        let before = system.memory().free
-        Task {
-            let result = await CachePurger.run()
-            isPurging = false
-            refresh()
-            switch result {
-            case .done: message = "Memoria libre: \(before.gigabytes) → \(memory.free.gigabytes)"
-            case .cancelled: message = "Cancelado; no se cambió nada."
-            case .failed(let error): message = "No se pudo vaciar la caché: \(error)"
+        let before = system.memory()
+
+        let closing = selected.filter(\.canQuit)
+        closing.forEach { $0.app?.terminate() }
+        // Da tiempo a que se cierren; alguna puede estar preguntando si guardar.
+        let deadline = Date().addingTimeInterval(10)
+        while closing.contains(where: { $0.app?.isTerminated == false }), Date() < deadline {
+            try? await Task.sleep(for: .milliseconds(250))
+        }
+        let stillOpen = closing.filter { $0.app?.isTerminated == false }.map(\.name)
+
+        var notes: [String] = []
+        if purgeCache {
+            switch await CachePurger.run() {
+            case .done: break
+            case .cancelled: notes.append("La caché no se vació: cancelaste la contraseña.")
+            case .failed(let error): notes.append("No se pudo vaciar la caché: \(error)")
             }
         }
+        if !stillOpen.isEmpty {
+            notes.append("Siguen abiertas: \(stillOpen.joined(separator: ", ")). Quizá te preguntan si guardar.")
+        }
+        // Deja que el kernel recupere las páginas antes de medir.
+        try? await Task.sleep(for: .seconds(1))
+        isFreeing = false
+        refresh()
+        let result = "RAM usada: \(before.used.gigabytes) → \(memory.used.gigabytes). Libre: \(before.free.gigabytes) → \(memory.free.gigabytes)."
+        message = ([result] + notes).joined(separator: "\n")
     }
 
     /// Cierre normal: la app puede pedir guardar los cambios pendientes.
