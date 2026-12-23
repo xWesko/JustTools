@@ -21,7 +21,7 @@ enum Diagnostics {
         }
     }
 
-    static func renderPanel(to path: String, tab: PanelTab) {
+    static func renderPanel(to path: String, tab: PanelTab, choosing: Bool) {
         _ = NSApplication.shared
         let monitor = Monitor(defaults: nil)
         // Portapapeles propio con datos de ejemplo: la captura no lee el del usuario.
@@ -38,7 +38,7 @@ enum Diagnostics {
         clipboard.poll()
         monitor.setPanelVisible(true)
         RunLoop.main.run(until: Date().addingTimeInterval(9))
-        let view = NSHostingView(rootView: PanelView(monitor: monitor, keepAwake: KeepAwake(), clipboard: clipboard, tab: tab).background(Color(nsColor: .windowBackgroundColor)))
+        let view = NSHostingView(rootView: PanelView(monitor: monitor, keepAwake: KeepAwake(), clipboard: clipboard, tab: tab, isChoosing: choosing).background(Color(nsColor: .windowBackgroundColor)))
         view.frame.size = view.fittingSize
         let window = NSWindow(contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: false)
         window.contentView = view

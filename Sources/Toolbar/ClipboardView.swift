@@ -15,14 +15,14 @@ struct ClipboardView: View {
             if history.items.isEmpty {
                 Text("Lo que copies a partir de ahora aparecerá aquí.")
                     .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, minHeight: 120)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollView {
                     LazyVStack(spacing: 2) {
                         ForEach(history.items) { row($0) }
                     }
                 }
-                .frame(height: 380)
+                .frame(maxHeight: .infinity)
             }
             Text("Se guarda solo en memoria y se borra al salir de Toolbar.")
                 .font(.caption).foregroundStyle(.secondary)

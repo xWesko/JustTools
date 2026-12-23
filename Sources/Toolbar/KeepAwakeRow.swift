@@ -29,5 +29,6 @@ struct KeepAwakeRow: View {
             }
         }
         .font(.callout)
+        .frame(height: 32)
     }
 }

@@ -1,5 +1,6 @@
 import AppKit
 import IOKit.pwr_mgt
+import SwiftUI
 import XCTest
 @testable import Toolbar
 
@@ -124,5 +125,54 @@ final class KeepAwakeTests: XCTestCase {
         try await Task.sleep(for: .seconds(1))
         XCTAssertFalse(keepAwake.isActive)
         XCTAssertFalse(hasAssertion())
+    }
+}
+
+@MainActor
+final class FreeMemoryTests: XCTestCase {
+    /// Abre una instancia propia de Calculadora y comprueba que solo se cierra esa.
+    func testClosesOnlyTheSelectedApp() async throws {
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.createsNewApplicationInstance = true
+        configuration.activates = false
+        configuration.addsToRecentItems = false
+        let app = try await NSWorkspace.shared.openApplication(
+            at: URL(fileURLWithPath: "/System/Applications/Calculator.app"), configuration: configuration)
+        for _ in 0..<40 where !app.isFinishedLaunching { try await Task.sleep(for: .milliseconds(100)) }
+        let monitor = Monitor(defaults: nil)
+        let usage = AppUsage(id: app.processIdentifier, name: "Calculadora", memory: 1, cpu: nil, app: app)
+        XCTAssertTrue(usage.canQuit)
+        await monitor.freeMemory(closing: [usage], purgeCache: false)
+        XCTAssertTrue(app.isTerminated)
+        XCTAssertFalse(monitor.isFreeing)
+        XCTAssertTrue(try XCTUnwrap(monitor.message).hasPrefix("RAM usada:"))
+        XCTAssertFalse(try XCTUnwrap(monitor.message).contains("Siguen abiertas"))
+    }
+}
+
+@MainActor
+final class PanelSizeTests: XCTestCase {
+    /// Un cambio de tamaño separa el panel de la barra de menús.
+    func testPanelKeepsTheSameSizeInEveryState() {
+        let empty = Monitor(defaults: nil), loaded = Monitor(defaults: nil)
+        loaded.setPanelVisible(true)
+        XCTAssertFalse(loaded.apps.isEmpty)
+        let idle = KeepAwake(), awake = KeepAwake()
+        awake.start(for: 60)
+        defer { awake.stop() }
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let clipboard = ClipboardHistory(pasteboard: pasteboard)
+
+        func size(_ monitor: Monitor, _ keepAwake: KeepAwake, _ tab: PanelTab, choosing: Bool = false) -> NSSize {
+            NSHostingView(rootView: PanelView(monitor: monitor, keepAwake: keepAwake, clipboard: clipboard,
+                                              tab: tab, isChoosing: choosing)).fittingSize
+        }
+        let expected = size(loaded, idle, .system)
+        XCTAssertGreaterThan(expected.height, 600)
+        XCTAssertEqual(size(empty, idle, .system), expected)
+        XCTAssertEqual(size(loaded, idle, .system, choosing: true), expected)
+        XCTAssertEqual(size(loaded, awake, .system), expected)
+        XCTAssertEqual(size(loaded, idle, .clipboard), expected)
     }
 }
