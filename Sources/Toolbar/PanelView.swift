@@ -12,7 +12,7 @@ struct PanelView: View {
     let clipboard: ClipboardHistory
     @State var tab: PanelTab = .system
     @State var isChoosing = false
-    @State private var selection: Set<pid_t> = []
+    @State var selection: Set<pid_t> = []
     @State private var purgeCache = true
     @AppStorage("showNetworkInMenuBar") private var showNetwork = false
 
@@ -146,7 +146,7 @@ struct PanelView: View {
                     set: { if $0 { selection.insert(usage.id) } else { selection.remove(usage.id) } }
                 )) {
                     HStack(spacing: 8) {
-                        if let icon = usage.app?.icon { Image(nsImage: icon).resizable().frame(width: 18, height: 18) }
+                        if let icon = usage.icon { Image(nsImage: icon).resizable().frame(width: 18, height: 18) }
                         Text(usage.name).lineLimit(1).truncationMode(.middle)
                         Spacer()
                         Text(usage.memory.compactSize).monospacedDigit().foregroundStyle(.secondary)
@@ -255,7 +255,7 @@ private struct AppRow: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            if let icon = usage.app?.icon {
+            if let icon = usage.icon {
                 Image(nsImage: icon).resizable().frame(width: 18, height: 18)
             } else {
                 Image(systemName: "gearshape").frame(width: 18, height: 18).foregroundStyle(.secondary)

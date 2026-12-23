@@ -8,7 +8,8 @@ enum Main {
             Diagnostics.printReport()
         } else if let index = arguments.firstIndex(of: "--captura"), index + 1 < arguments.count {
             Diagnostics.renderPanel(to: arguments[index + 1], tab: arguments.contains("--portapapeles") ? .clipboard : .system,
-                                    choosing: arguments.contains("--liberar"))
+                                    choosing: arguments.contains("--liberar"),
+                                    sample: arguments.contains("--ejemplo"))
         } else {
             ToolbarApp.main()
         }

@@ -1,7 +1,20 @@
 # Toolbar
 
+[![Versión](https://img.shields.io/github/v/release/xWesko/JustTools?label=versi%C3%B3n&color=orange)](https://github.com/xWesko/JustTools/releases/latest)
+[![Descargas](https://img.shields.io/github/downloads/xWesko/JustTools/total?label=descargas&color=brightgreen)](https://github.com/xWesko/JustTools/releases)
+![Plataforma](https://img.shields.io/badge/plataforma-macOS%2014%2B-lightgrey)
+[![Guía](https://img.shields.io/badge/gu%C3%ADa-instalar-yellow)](#instalar)
+
 App para la barra de menús de macOS (14 o posterior) con uso de CPU, RAM y red, liberación de memoria,
 historial del portapapeles y modo para evitar la suspensión.
+
+**[Descargar la última versión](https://github.com/xWesko/JustTools/releases/latest)**
+
+| Sistema | Liberar RAM | Portapapeles |
+|:---:|:---:|:---:|
+| <img src="docs/sistema.png" width="260" alt="Panel con el uso de CPU, memoria, red y las apps que más consumen"> | <img src="docs/liberar-ram.png" width="260" alt="Lista para elegir qué apps cerrar y liberar RAM"> | <img src="docs/portapapeles.png" width="260" alt="Historial del portapapeles"> |
+
+<sub>Capturas con datos de ejemplo.</sub>
 
 ## Instalar
 
@@ -80,3 +93,5 @@ Toolbar está abierta. «Ver en la barra» añade la velocidad a la barra de men
     dist/Toolbar.app/Contents/MacOS/Toolbar --captura panel.png
     dist/Toolbar.app/Contents/MacOS/Toolbar --captura panel.png --portapapeles
     swift test
+
+Con `--ejemplo` la captura usa datos inventados; con `--liberar` muestra la lista de Liberar RAM.

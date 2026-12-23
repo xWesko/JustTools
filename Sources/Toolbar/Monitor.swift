@@ -29,6 +29,7 @@ final class Monitor: ObservableObject {
     private var terminationObserver: NSObjectProtocol?
     private var timer: Timer?
     private var panelVisible = false
+    private let isSample: Bool
 
     var cpu: Double { cores.isEmpty ? 0 : cores.reduce(0, +) / Double(cores.count) }
 
@@ -40,8 +41,14 @@ final class Monitor: ObservableObject {
     }
 
     /// `defaults` guarda el total de red del día; nil para no guardar nada.
-    init(defaults: UserDefaults?) {
+    /// Con `sample` muestra datos inventados y fijos, para las capturas del README.
+    init(defaults: UserDefaults?, sample: Bool = false) {
         network = NetworkMeter(defaults: defaults)
+        isSample = sample
+        if sample {
+            loadSampleData()
+            return
+        }
         refresh()
         terminationObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.willTerminateNotification, object: nil, queue: .main
@@ -69,6 +76,7 @@ final class Monitor: ObservableObject {
     }
 
     func refresh() {
+        guard !isSample else { return }
         let latest = system.cpuPerCore()
         if !latest.isEmpty {
             cores = latest
@@ -138,6 +146,32 @@ final class Monitor: ObservableObject {
         alert.addButton(withTitle: "Forzar salida").hasDestructiveAction = true
         NSApp.activate(ignoringOtherApps: true)
         if alert.runModal() == .alertSecondButtonReturn { app.forceTerminate() }
+    }
+
+    private func loadSampleData() {
+        let gigabyte = 1_073_741_824.0
+        func bytes(_ gigabytes: Double) -> UInt64 { UInt64(gigabytes * gigabyte) }
+        cores = [0.62, 0.55, 0.41, 0.38, 0.22, 0.15, 0.09, 0.05]
+        cpuHistory = (0..<Self.historyLength).map { 0.3 + 0.13 * sin(Double($0) / 5) + 0.07 * sin(Double($0) / 1.7) }
+        memory = MemoryInfo(total: bytes(16), app: bytes(5.6), wired: bytes(2.1), compressed: bytes(1.4),
+                            cached: bytes(4.2), free: bytes(2.7), swapUsed: 0, pressure: .normal)
+        downloadRate = 4_800_000
+        uploadRate = 620_000
+        networkToday = NetworkCounters(received: 2_340_000_000, sent: 415_000_000)
+        let samples: [(String, String, Double, Double)] = [
+            ("Safari", "/Applications/Safari.app", 1.9, 0.18),
+            ("Fotos", "/System/Applications/Photos.app", 1.2, 0.42),
+            ("Música", "/System/Applications/Music.app", 0.61, 0.04),
+            ("Mail", "/System/Applications/Mail.app", 0.48, 0.01),
+            ("Mapas", "/System/Applications/Maps.app", 0.42, 0.07),
+            ("Calendario", "/System/Applications/Calendar.app", 0.27, 0),
+            ("Notas", "/System/Applications/Notes.app", 0.21, 0.02),
+            ("Vista Previa", "/System/Applications/Preview.app", 0.16, 0),
+        ]
+        apps = samples.enumerated().map { index, item in
+            AppUsage(id: pid_t(index + 1), name: item.0, memory: bytes(item.2), cpu: item.3, app: nil,
+                     sampleIcon: NSWorkspace.shared.icon(forFile: item.1))
+        }
     }
 
     func setOpensAtLogin(_ enabled: Bool) {

@@ -21,9 +21,9 @@ enum Diagnostics {
         }
     }
 
-    static func renderPanel(to path: String, tab: PanelTab, choosing: Bool) {
+    static func renderPanel(to path: String, tab: PanelTab, choosing: Bool, sample: Bool) {
         _ = NSApplication.shared
-        let monitor = Monitor(defaults: nil)
+        let monitor = Monitor(defaults: nil, sample: sample)
         // Portapapeles propio con datos de ejemplo: la captura no lee el del usuario.
         let pasteboard = NSPasteboard.withUniqueName()
         defer { pasteboard.releaseGlobally() }
@@ -37,8 +37,9 @@ enum Diagnostics {
         pasteboard.writeObjects([URL(fileURLWithPath: "/Applications/Safari.app") as NSURL])
         clipboard.poll()
         monitor.setPanelVisible(true)
-        RunLoop.main.run(until: Date().addingTimeInterval(9))
-        let view = NSHostingView(rootView: PanelView(monitor: monitor, keepAwake: KeepAwake(), clipboard: clipboard, tab: tab, isChoosing: choosing).background(Color(nsColor: .windowBackgroundColor)))
+        RunLoop.main.run(until: Date().addingTimeInterval(sample ? 0 : 9))
+        let view = NSHostingView(rootView: PanelView(monitor: monitor, keepAwake: KeepAwake(), clipboard: clipboard, tab: tab, isChoosing: choosing,
+                                                          selection: sample ? [1, 2] : []).background(Color(nsColor: .windowBackgroundColor)))
         view.frame.size = view.fittingSize
         let window = NSWindow(contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: false)
         window.contentView = view

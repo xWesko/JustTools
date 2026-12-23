@@ -9,9 +9,14 @@ struct AppUsage: Identifiable {
     /// 1.0 = un núcleo completo, como en el Monitor de Actividad. nil en la primera lectura.
     let cpu: Double?
     let app: NSRunningApplication?
+    /// Solo para las capturas con datos de ejemplo, que no corresponden a una app abierta.
+    var sampleIcon: NSImage?
+
+    var icon: NSImage? { app?.icon ?? sampleIcon }
 
     var canQuit: Bool {
-        guard let app, app.processIdentifier != getpid(), app.bundleIdentifier != "com.apple.finder" else { return false }
+        guard let app else { return sampleIcon != nil }
+        guard app.processIdentifier != getpid(), app.bundleIdentifier != "com.apple.finder" else { return false }
         if app.activationPolicy == .regular { return true }
         return app.bundleURL.map { !$0.path.hasPrefix("/System/") } ?? false
     }
