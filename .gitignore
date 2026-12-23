@@ -1,2 +1,19 @@
+# Compilación
 .build/
+.swiftpm/
 dist/
+DerivedData/
+*.dmg
+*.pkg
+
+# Xcode
+*.xcodeproj/
+*.xcworkspace/
+xcuserdata/
+
+# macOS
+.DS_Store
+
+# Editores
+.vscode/
+.idea/

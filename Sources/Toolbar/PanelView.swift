@@ -5,10 +5,15 @@ enum PanelTab: String, CaseIterable {
 }
 
 struct PanelView: View {
+    static let contentHeight: CGFloat = 590
+
     @ObservedObject var monitor: Monitor
     let keepAwake: KeepAwake
     let clipboard: ClipboardHistory
     @State var tab: PanelTab = .system
+    @State var isChoosing = false
+    @State private var selection: Set<pid_t> = []
+    @State private var purgeCache = true
     @AppStorage("showNetworkInMenuBar") private var showNetwork = false
 
     var body: some View {
@@ -18,18 +23,19 @@ struct PanelView: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            switch tab {
-            case .system:
-                cpuSection
-                Divider()
-                memorySection
-                Divider()
-                networkSection
-                Divider()
-                appsSection
-            case .clipboard:
-                ClipboardView(history: clipboard)
+            Group {
+                switch tab {
+                case .system:
+                    ScrollView {
+                        systemContent
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                case .clipboard:
+                    ClipboardView(history: clipboard)
+                }
             }
+            // Altura constante: si el panel cambia de tamaño, macOS lo separa de la barra de menús.
+            .frame(height: Self.contentHeight, alignment: .top)
             Divider()
             KeepAwakeRow(keepAwake: keepAwake)
             Divider()
@@ -39,6 +45,24 @@ struct PanelView: View {
         .frame(width: 340)
         .onAppear { monitor.setPanelVisible(true) }
         .onDisappear { monitor.setPanelVisible(false) }
+    }
+
+    private var systemContent: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if isChoosing {
+                memorySection
+                Divider()
+                freeSection
+            } else {
+                cpuSection
+                Divider()
+                memorySection
+                Divider()
+                networkSection
+                Divider()
+                appsSection
+            }
+        }
     }
 
     private var cpuSection: some View {
@@ -94,18 +118,57 @@ struct PanelView: View {
                 Spacer()
             }
             .font(.caption)
-            Button {
-                monitor.purgeCache()
-            } label: {
-                Text(monitor.isPurging ? "Vaciando caché…" : "Vaciar caché").frame(maxWidth: .infinity)
+            if !isChoosing {
+                Button {
+                    selection = []
+                    isChoosing = true
+                } label: {
+                    Text(monitor.isFreeing ? "Liberando RAM…" : "Liberar RAM").frame(maxWidth: .infinity)
+                }
+                .controlSize(.large)
+                .buttonStyle(.borderedProminent)
+                .disabled(monitor.isFreeing)
             }
-            .controlSize(.large)
-            .disabled(monitor.isPurging)
-            .help("Libera la caché de disco. Pide tu contraseña de administrador.")
             if let message = monitor.message {
                 Text(message).font(.caption).fixedSize(horizontal: false, vertical: true)
             }
         }
+    }
+
+    private var freeSection: some View {
+        let closable = monitor.closableApps
+        let chosen = closable.filter { selection.contains($0.id) }
+        return VStack(alignment: .leading, spacing: 8) {
+            Text("¿Qué quieres cerrar?").font(.headline)
+            ForEach(closable) { usage in
+                Toggle(isOn: Binding(
+                    get: { selection.contains(usage.id) },
+                    set: { if $0 { selection.insert(usage.id) } else { selection.remove(usage.id) } }
+                )) {
+                    HStack(spacing: 8) {
+                        if let icon = usage.app?.icon { Image(nsImage: icon).resizable().frame(width: 18, height: 18) }
+                        Text(usage.name).lineLimit(1).truncationMode(.middle)
+                        Spacer()
+                        Text(usage.memory.compactSize).monospacedDigit().foregroundStyle(.secondary)
+                    }
+                }
+                .toggleStyle(.checkbox)
+            }
+            Divider()
+            Toggle("Vaciar también la caché (pide contraseña)", isOn: $purgeCache).toggleStyle(.checkbox)
+            Text("Las apps pueden pedirte guardar antes de cerrarse.").font(.caption).foregroundStyle(.secondary)
+            HStack {
+                Button("Cancelar") { isChoosing = false }
+                Spacer()
+                Button(chosen.isEmpty ? "Liberar" : "Liberar hasta \(chosen.reduce(0) { $0 + $1.memory }.compactSize)") {
+                    isChoosing = false
+                    Task { await monitor.freeMemory(closing: chosen, purgeCache: purgeCache) }
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(chosen.isEmpty && !purgeCache)
+            }
+        }
+        .font(.callout)
     }
 
     private var networkSection: some View {
@@ -131,7 +194,7 @@ struct PanelView: View {
     private var appsSection: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("Cerrar apps para liberar RAM").font(.headline)
+                Text("Apps que más usan").font(.headline)
                 Spacer()
                 Picker("Ordenar por", selection: $monitor.sortKey) {
                     ForEach(SortKey.allCases, id: \.self) { Text($0.rawValue) }
