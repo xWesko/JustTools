@@ -15,7 +15,9 @@ final class Monitor: ObservableObject {
     @Published private(set) var cpuHistory: [Double] = []
     @Published private(set) var memory = MemoryInfo()
     @Published private(set) var apps: [AppUsage] = []
-    @Published private(set) var isFreeing = false
+    /// Liberación en curso o recién terminada; nil si no hay nada que mostrar.
+    @Published private(set) var freeRun: FreeRun?
+    @Published private(set) var menuBarStatus: String?
     @Published private(set) var message: String?
     @Published private(set) var opensAtLogin = SMAppService.mainApp.status == .enabled
     @Published private(set) var downloadRate: Double = 0
@@ -30,6 +32,8 @@ final class Monitor: ObservableObject {
     private var timer: Timer?
     private var panelVisible = false
     private let isSample: Bool
+
+    var isFreeing: Bool { freeRun.map { !$0.isFinished } ?? false }
 
     var cpu: Double { cores.isEmpty ? 0 : cores.reduce(0, +) / Double(cores.count) }
 
@@ -95,49 +99,79 @@ final class Monitor: ObservableObject {
         Array(apps.filter(\.canQuit).sorted { $0.memory > $1.memory }.prefix(Self.visibleApps))
     }
 
-    /// Cierra las apps elegidas (sin forzarlas), vacía la caché si se pidió e informa del resultado.
-    func freeMemory(closing selected: [AppUsage], purgeCache: Bool) async {
+    /// Cierra las apps elegidas, vacía la caché si se pidió y publica cada paso en `freeRun`.
+    /// Sin `force`, cada app puede pedir guardar los cambios pendientes.
+    func freeMemory(closing selected: [AppUsage], purgeCache: Bool, force: Bool = false) async {
         guard !isFreeing else { return }
-        isFreeing = true
-        message = nil
-        let before = system.memory()
-
         let closing = selected.filter(\.canQuit)
-        closing.forEach { $0.app?.terminate() }
-        // Da tiempo a que se cierren; alguna puede estar preguntando si guardar.
-        let deadline = Date().addingTimeInterval(10)
-        while closing.contains(where: { $0.app?.isTerminated == false }), Date() < deadline {
-            try? await Task.sleep(for: .milliseconds(250))
-        }
-        let stillOpen = closing.filter { $0.app?.isTerminated == false }.map(\.name)
+        guard !closing.isEmpty || purgeCache else { return }
 
-        var notes: [String] = []
+        var steps = closing.enumerated().map { index, usage in
+            FreeStep(id: index, title: "Cerrar \(usage.name)", icon: usage.icon, state: .running)
+        }
+        let cacheStep = steps.count
+        if purgeCache { steps.append(FreeStep(id: cacheStep, title: "Vaciar la caché")) }
+        let measureStep = steps.count
+        steps.append(FreeStep(id: measureStep, title: "Medir el resultado"))
+        freeRun = FreeRun(steps: steps, before: system.memory())
+
+        for usage in closing { _ = force ? usage.app?.forceTerminate() : usage.app?.terminate() }
+        // Da tiempo a que se cierren; alguna puede estar preguntando si guardar.
+        let deadline = Date().addingTimeInterval(15)
+        var open = Set(closing.indices)
+        while true {
+            for index in open where closing[index].app?.isTerminated != false {
+                open.remove(index)
+                setStep(index, .done)
+            }
+            if open.isEmpty || Date() >= deadline { break }
+            try? await Task.sleep(for: .milliseconds(200))
+        }
+        open.forEach { setStep($0, .warning("Sigue abierta. Quizá te pregunta si guardar.")) }
+
         if purgeCache {
+            setStep(cacheStep, .running)
             switch await CachePurger.run() {
-            case .done: break
-            case .cancelled: notes.append("La caché no se vació: cancelaste la contraseña.")
-            case .failed(let error): notes.append("No se pudo vaciar la caché: \(error)")
+            case .done: setStep(cacheStep, .done)
+            case .cancelled: setStep(cacheStep, .warning("Cancelaste la contraseña."))
+            case .failed(let error): setStep(cacheStep, .warning(error))
             }
         }
-        if !stillOpen.isEmpty {
-            notes.append("Siguen abiertas: \(stillOpen.joined(separator: ", ")). Quizá te preguntan si guardar.")
-        }
+
         // Deja que el kernel recupere las páginas antes de medir.
-        try? await Task.sleep(for: .seconds(1))
-        isFreeing = false
+        setStep(measureStep, .running)
+        try? await Task.sleep(for: .seconds(1.5))
+        setStep(measureStep, .done)
         refresh()
-        let result = "RAM usada: \(before.used.gigabytes) → \(memory.used.gigabytes). Libre: \(before.free.gigabytes) → \(memory.free.gigabytes)."
-        message = ([result] + notes).joined(separator: "\n")
+        freeRun?.after = memory
+        showResultInMenuBar()
     }
 
-    /// Cierre normal: la app puede pedir guardar los cambios pendientes.
+    func dismissFreeRun() {
+        guard !isFreeing else { return }
+        freeRun = nil
+        menuBarStatus = nil
+    }
+
+    private func setStep(_ index: Int, _ state: FreeStep.State) {
+        freeRun?.steps[index].state = state
+        menuBarStatus = freeRun?.menuBarText
+    }
+
+    private func showResultInMenuBar() {
+        menuBarStatus = freeRun?.menuBarText
+        Task {
+            try? await Task.sleep(for: .seconds(8))
+            if !isFreeing { menuBarStatus = nil }
+        }
+    }
+
     func quit(_ usage: AppUsage) {
-        guard usage.canQuit, let app = usage.app else { return }
-        message = app.terminate() ? "Se pidió a \(usage.name) que se cierre." : "\(usage.name) no aceptó cerrarse."
+        Task { await freeMemory(closing: [usage], purgeCache: false) }
     }
 
     func forceQuit(_ usage: AppUsage) {
-        guard usage.canQuit, let app = usage.app else { return }
+        guard usage.canQuit, !isFreeing else { return }
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = "¿Forzar la salida de \(usage.name)?"
@@ -145,7 +179,8 @@ final class Monitor: ObservableObject {
         alert.addButton(withTitle: "Cancelar")
         alert.addButton(withTitle: "Forzar salida").hasDestructiveAction = true
         NSApp.activate(ignoringOtherApps: true)
-        if alert.runModal() == .alertSecondButtonReturn { app.forceTerminate() }
+        guard alert.runModal() == .alertSecondButtonReturn else { return }
+        Task { await freeMemory(closing: [usage], purgeCache: false, force: true) }
     }
 
     private func loadSampleData() {
@@ -172,6 +207,20 @@ final class Monitor: ObservableObject {
             AppUsage(id: pid_t(index + 1), name: item.0, memory: bytes(item.2), cpu: item.3, app: nil,
                      sampleIcon: NSWorkspace.shared.icon(forFile: item.1))
         }
+    }
+
+    /// Liberación inventada, en curso o terminada, para las capturas.
+    func loadSampleRun(finished: Bool) {
+        let gigabyte: UInt64 = 1_073_741_824
+        var before = memory
+        before.app += 3 * gigabyte
+        before.free = gigabyte / 2
+        var steps = apps.prefix(2).enumerated().map { index, usage in
+            FreeStep(id: index, title: "Cerrar \(usage.name)", icon: usage.icon, state: .done)
+        }
+        steps.append(FreeStep(id: 2, title: "Vaciar la caché", state: finished ? .warning("Cancelaste la contraseña.") : .running))
+        steps.append(FreeStep(id: 3, title: "Medir el resultado", state: finished ? .done : .pending))
+        freeRun = FreeRun(steps: steps, before: before, after: finished ? memory : nil)
     }
 
     func setOpensAtLogin(_ enabled: Bool) {

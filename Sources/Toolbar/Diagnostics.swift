@@ -21,9 +21,10 @@ enum Diagnostics {
         }
     }
 
-    static func renderPanel(to path: String, tab: PanelTab, choosing: Bool, sample: Bool) {
+    static func renderPanel(to path: String, tab: PanelTab, choosing: Bool, sample: Bool, sampleRun finished: Bool?) {
         _ = NSApplication.shared
         let monitor = Monitor(defaults: nil, sample: sample)
+        if sample, let finished { monitor.loadSampleRun(finished: finished) }
         // Portapapeles propio con datos de ejemplo: la captura no lee el del usuario.
         let pasteboard = NSPasteboard.withUniqueName()
         defer { pasteboard.releaseGlobally() }

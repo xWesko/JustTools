@@ -145,8 +145,25 @@ final class FreeMemoryTests: XCTestCase {
         await monitor.freeMemory(closing: [usage], purgeCache: false)
         XCTAssertTrue(app.isTerminated)
         XCTAssertFalse(monitor.isFreeing)
-        XCTAssertTrue(try XCTUnwrap(monitor.message).hasPrefix("RAM usada:"))
-        XCTAssertFalse(try XCTUnwrap(monitor.message).contains("Siguen abiertas"))
+        let run = try XCTUnwrap(monitor.freeRun)
+        XCTAssertTrue(run.isFinished)
+        XCTAssertEqual(run.steps.map(\.title), ["Cerrar Calculadora", "Medir el resultado"])
+        XCTAssertTrue(run.steps.allSatisfy { $0.state == .done })
+        monitor.dismissFreeRun()
+        XCTAssertNil(monitor.freeRun)
+        XCTAssertNil(monitor.menuBarStatus)
+    }
+
+    func testHeadlineReportsOnlyWhatWasReallyFreed() {
+        let gigabyte: UInt64 = 1_073_741_824
+        func headline(used: UInt64, cached: UInt64) -> String {
+            FreeRun(steps: [], before: MemoryInfo(app: 8 * gigabyte, cached: 4 * gigabyte),
+                    after: MemoryInfo(app: used, cached: cached)).headline
+        }
+        XCTAssertEqual(headline(used: 6 * gigabyte, cached: 4 * gigabyte), "Se liberaron 2.0 GB de RAM")
+        XCTAssertEqual(headline(used: 8 * gigabyte, cached: gigabyte), "Se vaciaron 3.0 GB de caché")
+        XCTAssertEqual(headline(used: 9 * gigabyte, cached: 4 * gigabyte), "La RAM usada no bajó")
+        XCTAssertEqual(headline(used: 8 * gigabyte - 1000, cached: 4 * gigabyte), "La RAM usada no bajó")
     }
 }
 
@@ -174,5 +191,10 @@ final class PanelSizeTests: XCTestCase {
         XCTAssertEqual(size(loaded, idle, .system, choosing: true), expected)
         XCTAssertEqual(size(loaded, awake, .system), expected)
         XCTAssertEqual(size(loaded, idle, .clipboard), expected)
+        for finished in [false, true] {
+            let running = Monitor(defaults: nil, sample: true)
+            running.loadSampleRun(finished: finished)
+            XCTAssertEqual(size(running, idle, .system), expected)
+        }
     }
 }

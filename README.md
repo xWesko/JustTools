@@ -21,7 +21,7 @@ historial del portapapeles y modo para evitar la suspensión.
 
 ### Con el .dmg
 
-1. Abre `Toolbar-1.1.1.dmg` y arrastra **Toolbar** a **Applications**.
+1. Abre `Toolbar-1.2.0.dmg` y arrastra **Toolbar** a **Applications**.
 2. Expulsa el disco y abre Toolbar desde Aplicaciones. No sale en el Dock: aparece en la barra de menús.
 3. Si quieres, activa «Abrir al iniciar sesión» en el panel.
 
@@ -34,7 +34,7 @@ primera vez. Si confías en quien te lo dio, ve a Ajustes del Sistema > Privacid
 Requiere Xcode.
 
     ./build.sh --instalar   # compila, copia a /Applications y abre la app
-    ./build.sh --dmg        # crea dist/Toolbar-1.1.1.dmg (Apple Silicon e Intel)
+    ./build.sh --dmg        # crea dist/Toolbar-1.2.0.dmg (Apple Silicon e Intel)
     ./build.sh              # solo compila dist/Toolbar.app
 
 ### Actualizar o desinstalar
@@ -45,8 +45,9 @@ de `purge`, quítala también (ver abajo).
 
 ## Liberar memoria
 
-Pulsa **Liberar RAM**, marca las apps que quieras cerrar y elige si vaciar también la caché. Al terminar
-verás la RAM usada y libre, antes y después.
+Pulsa **Liberar RAM**, marca las apps que quieras cerrar y elige si vaciar también la caché. Verás
+cada paso mientras ocurre y, al final, cuánto se liberó, con la comparación de antes y después. El resultado
+sale también unos segundos en la barra de menús, por si el panel se cierra al pedir la contraseña.
 
 - **Cerrar apps** (ahí o con el botón ✕ de la lista): es lo que de verdad reduce la RAM usada. La app puede pedirte guardar
   antes de cerrarse. Con clic derecho aparece «Forzar salida…», que descarta lo no guardado.

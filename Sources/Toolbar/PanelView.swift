@@ -49,7 +49,11 @@ struct PanelView: View {
 
     private var systemContent: some View {
         VStack(alignment: .leading, spacing: 14) {
-            if isChoosing {
+            if let run = monitor.freeRun {
+                memorySection
+                Divider()
+                FreeRunView(run: run, current: monitor.memory) { monitor.dismissFreeRun() }
+            } else if isChoosing {
                 memorySection
                 Divider()
                 freeSection
@@ -118,16 +122,15 @@ struct PanelView: View {
                 Spacer()
             }
             .font(.caption)
-            if !isChoosing {
+            if !isChoosing, monitor.freeRun == nil {
                 Button {
                     selection = []
                     isChoosing = true
                 } label: {
-                    Text(monitor.isFreeing ? "Liberando RAM…" : "Liberar RAM").frame(maxWidth: .infinity)
+                    Text("Liberar RAM").frame(maxWidth: .infinity)
                 }
                 .controlSize(.large)
                 .buttonStyle(.borderedProminent)
-                .disabled(monitor.isFreeing)
             }
             if let message = monitor.message {
                 Text(message).font(.caption).fixedSize(horizontal: false, vertical: true)
