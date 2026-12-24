@@ -17,7 +17,7 @@ final class KeepAwake: ObservableObject {
         stop()
         let result = IOPMAssertionCreateWithName(
             kIOPMAssertPreventUserIdleDisplaySleep as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn),
-            "Toolbar: evitar suspensión" as CFString, &assertion)
+            "JustTools: evitar suspensión" as CFString, &assertion)
         guard result == kIOReturnSuccess else { return false }
         isActive = true
         if let duration {

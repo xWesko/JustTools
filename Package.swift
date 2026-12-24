@@ -2,10 +2,10 @@
 import PackageDescription
 
 let package = Package(
-    name: "Toolbar",
+    name: "JustTools",
     platforms: [.macOS(.v14)],
     targets: [
-        .executableTarget(name: "Toolbar"),
-        .testTarget(name: "ToolbarTests", dependencies: ["Toolbar"]),
+        .executableTarget(name: "JustTools"),
+        .testTarget(name: "JustToolsTests", dependencies: ["JustTools"]),
     ]
 )

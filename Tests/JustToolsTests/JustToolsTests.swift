@@ -2,7 +2,7 @@ import AppKit
 import IOKit.pwr_mgt
 import SwiftUI
 import XCTest
-@testable import Toolbar
+@testable import JustTools
 
 @MainActor
 final class ClipboardHistoryTests: XCTestCase {
@@ -93,7 +93,7 @@ final class NetworkMeterTests: XCTestCase {
     }
 
     func testTotalSurvivesRestartSameDayOnly() throws {
-        let suite = "toolbar.tests.\(UUID().uuidString)"
+        let suite = "justtools.tests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let meter = NetworkMeter(defaults: defaults, date: noon)
@@ -157,11 +157,12 @@ final class FreeMemoryTests: XCTestCase {
     func testHeadlineReportsOnlyWhatWasReallyFreed() {
         let gigabyte: UInt64 = 1_073_741_824
         func headline(used: UInt64, cached: UInt64) -> String {
-            FreeRun(steps: [], before: MemoryInfo(app: 8 * gigabyte, cached: 4 * gigabyte),
-                    after: MemoryInfo(app: used, cached: cached)).headline
+            let result = FreeRun(steps: [], before: MemoryInfo(app: 8 * gigabyte, cached: 4 * gigabyte),
+                                 after: MemoryInfo(app: used, cached: cached)).result
+            return [result?.amount, result?.caption].compactMap { $0 }.joined(separator: " ")
         }
-        XCTAssertEqual(headline(used: 6 * gigabyte, cached: 4 * gigabyte), "Se liberaron 2.0 GB de RAM")
-        XCTAssertEqual(headline(used: 8 * gigabyte, cached: gigabyte), "Se vaciaron 3.0 GB de caché")
+        XCTAssertEqual(headline(used: 6 * gigabyte, cached: 4 * gigabyte), "2.0 GB de RAM liberados")
+        XCTAssertEqual(headline(used: 8 * gigabyte, cached: gigabyte), "3.0 GB de caché vaciados")
         XCTAssertEqual(headline(used: 9 * gigabyte, cached: 4 * gigabyte), "La RAM usada no bajó")
         XCTAssertEqual(headline(used: 8 * gigabyte - 1000, cached: 4 * gigabyte), "La RAM usada no bajó")
     }
@@ -169,32 +170,114 @@ final class FreeMemoryTests: XCTestCase {
 
 @MainActor
 final class PanelSizeTests: XCTestCase {
-    /// Un cambio de tamaño separa el panel de la barra de menús.
-    func testPanelKeepsTheSameSizeInEveryState() {
-        let empty = Monitor(defaults: nil), loaded = Monitor(defaults: nil)
-        loaded.setPanelVisible(true)
-        XCTAssertFalse(loaded.apps.isEmpty)
-        let idle = KeepAwake(), awake = KeepAwake()
-        awake.start(for: 60)
-        defer { awake.stop() }
+    /// Abre el panel real, recorre las pantallas y comprueba que se ajusta sin separarse de la barra.
+    func testPopoverFitsEachScreenAndStaysAttached() async throws {
+        _ = NSApplication.shared
         let pasteboard = NSPasteboard.withUniqueName()
         defer { pasteboard.releaseGlobally() }
-        let clipboard = ClipboardHistory(pasteboard: pasteboard)
+        let cleaner = DriveCleaner(home: FileManager.default.temporaryDirectory.appending(path: "no-existe"))
+        cleaner.loadSample(.ready)
+        let controller = StatusController(monitor: Monitor(defaults: nil, sample: true), keepAwake: KeepAwake(),
+                                          clipboard: ClipboardHistory(pasteboard: pasteboard), cleaner: cleaner,
+                                          developer: DeveloperInfo(defaults: nil, sample: true), media: MediaQueue(tools: nil))
+        controller.popover.behavior = .applicationDefined
+        controller.popover.animates = false
+        defer {
+            controller.popover.close()
+            NSStatusBar.system.removeStatusItem(controller.statusItem)
+        }
+        try await Task.sleep(for: .milliseconds(300))
+        controller.show()
+        let view = try XCTUnwrap(controller.popover.contentViewController?.view)
+        let window = try XCTUnwrap(view.window)
+        try await Task.sleep(for: .milliseconds(300))
+        let top = window.frame.maxY
 
-        func size(_ monitor: Monitor, _ keepAwake: KeepAwake, _ tab: PanelTab, choosing: Bool = false) -> NSSize {
-            NSHostingView(rootView: PanelView(monitor: monitor, keepAwake: keepAwake, clipboard: clipboard,
-                                              tab: tab, isChoosing: choosing)).fittingSize
+        var heights: [String: CGFloat] = [:]
+        for route in [.dashboard, .library, .processes, .settings] + Tool.allCases.filter({ $0 != .media }).map(PanelRoute.tool) + [.dashboard] {
+            controller.navigator.select(route)
+            try await Task.sleep(for: .milliseconds(150))
+            let name = route.title ?? "\(route)"
+            XCTAssertEqual(window.frame.maxY, top, accuracy: 1, "\(name) se separó de la barra")
+            XCTAssertEqual(view.frame.height, view.fittingSize.height, accuracy: 1, "\(name) no se ajusta al contenido")
+            heights[name] = view.frame.height
         }
-        let expected = size(loaded, idle, .system)
-        XCTAssertGreaterThan(expected.height, 600)
-        XCTAssertEqual(size(empty, idle, .system), expected)
-        XCTAssertEqual(size(loaded, idle, .system, choosing: true), expected)
-        XCTAssertEqual(size(loaded, awake, .system), expected)
-        XCTAssertEqual(size(loaded, idle, .clipboard), expected)
-        for finished in [false, true] {
-            let running = Monitor(defaults: nil, sample: true)
-            running.loadSampleRun(finished: finished)
-            XCTAssertEqual(size(running, idle, .system), expected)
+        print("ALTURAS", heights.sorted { $0.value < $1.value }.map { "\($0.key)=\(Int($0.value))" }.joined(separator: " "))
+        XCTAssertLessThan(try XCTUnwrap(heights["Desarrollo"]), try XCTUnwrap(heights["Uso por app"]))
+    }
+}
+
+@MainActor
+final class DriveCleanerTests: XCTestCase {
+    func testScansAndCleansOnlySelectedCategories() async throws {
+        let files = FileManager.default
+        let home = files.temporaryDirectory.appending(path: "justtools-tests-\(UUID().uuidString)")
+        defer { try? files.removeItem(at: home) }
+        func write(_ path: String) throws -> URL {
+            let url = home.appending(path: path)
+            try files.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(repeating: 1, count: 20_000).write(to: url)
+            return url
         }
+        let cache = try write("Library/Caches/com.example.viejo/datos")
+        let trash = try write(".Trash/documento")
+        let cleaner = DriveCleaner(home: home)
+        await cleaner.scan()
+        XCTAssertEqual(cleaner.phase, .ready)
+        XCTAssertEqual(cleaner.chosen, [.appCaches])
+        XCTAssertGreaterThan(cleaner.size(of: .trash), 0)
+        await cleaner.clean()
+        guard case .finished(let freed) = cleaner.phase else { return XCTFail("No terminó") }
+        XCTAssertGreaterThanOrEqual(freed, 20_000)
+        XCTAssertFalse(files.fileExists(atPath: cache.path))
+        XCTAssertTrue(files.fileExists(atPath: trash.path))
+    }
+}
+
+final class HardwareTests: XCTestCase {
+    func testDecodesSensorValues() {
+        XCTAssertEqual(SensorReader.decode([0x00, 0x00, 0x38, 0x42], type: "flt "), 46)
+        XCTAssertEqual(SensorReader.decode([0x2E, 0x80], type: "sp78"), 46.5)
+        XCTAssertEqual(SensorReader.decode([0x1F, 0x40], type: "fpe2"), 2000)
+        XCTAssertEqual(SensorReader.decode([0, 0, 9, 125], type: "ui32"), 2429)
+        XCTAssertNil(SensorReader.decode([1], type: "flt "))
+    }
+
+    func testSensorGroups() {
+        XCTAssertEqual(SensorReader.group(forKey: "Tp1B"), .performance)
+        XCTAssertEqual(SensorReader.group(forKey: "Te05"), .efficiency)
+        XCTAssertEqual(SensorReader.group(forKey: "Tg0f"), .gpu)
+        XCTAssertNil(SensorReader.group(forKey: "TB0T"))
+    }
+
+    func testTemperatureUnits() {
+        XCTAssertEqual(formatTemperature(46.24, fahrenheit: false), "46.2 °C")
+        XCTAssertEqual(formatTemperature(100, fahrenheit: true), "212 °F")
+    }
+
+    func testBatteryStatus() {
+        XCTAssertEqual(BatteryInfo(fraction: 0.5, isCharging: false, isPluggedIn: false, minutes: 202).status, "Quedan 3 h 22 min")
+        XCTAssertEqual(BatteryInfo(fraction: 1, isCharging: false, isPluggedIn: true, minutes: nil).status, "Conectada a la corriente")
+    }
+
+    func testDiskIsReadable() {
+        let disk = DiskInfo.current()
+        XCTAssertGreaterThan(disk.total, 0)
+        XCTAssertLessThanOrEqual(disk.used, disk.total)
+    }
+}
+
+final class DeveloperInfoTests: XCTestCase {
+    func testParsesOnlyMarkedLines() {
+        let output = "Bienvenido\n@@php|8.4.3|/a/php\n\n@@node|v24.2.0|/b/node\n@@npm||/b/npm\n@@otro|1|/x\nfin"
+        XCTAssertEqual(DeveloperInfo.parse(output), ["php": DevTool(version: "8.4.3", path: "/a/php"),
+                                                     "node": DevTool(version: "24.2.0", path: "/b/node")])
+    }
+
+    func testAcceptsOnlyRealAddresses() {
+        XCTAssertEqual(DeveloperInfo.validAddress(" 203.0.113.10\n"), "203.0.113.10")
+        XCTAssertEqual(DeveloperInfo.validAddress("2001:db8::1"), "2001:db8::1")
+        XCTAssertNil(DeveloperInfo.validAddress("<html>error</html>"))
+        XCTAssertNil(DeveloperInfo.validAddress("999.1.1.1"))
     }
 }

@@ -1,11 +1,11 @@
 #!/bin/bash
-# Compila Toolbar.app en dist/.
+# Compila JustTools.app en dist/.
 #   --instalar  la copia a /Applications y la abre
-#   --dmg       crea dist/Toolbar-<versión>.dmg, para Apple Silicon e Intel
+#   --dmg       crea dist/JustTools-<versión>.dmg, para Apple Silicon e Intel
 set -euo pipefail
 cd "$(dirname "$0")"
 
-VERSION=1.2.0
+VERSION=1.4.0
 MODE="${1:-}"
 case "$MODE" in
   ""|--instalar) BUILD=(swift build -c release) ;;
@@ -14,17 +14,27 @@ case "$MODE" in
 esac
 
 "${BUILD[@]}"
-APP=dist/Toolbar.app
+APP=dist/JustTools.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS"
-cp "$("${BUILD[@]}" --show-bin-path)/Toolbar" "$APP/Contents/MacOS/Toolbar"
+cp "$("${BUILD[@]}" --show-bin-path)/JustTools" "$APP/Contents/MacOS/JustTools"
+
+# ffmpeg va dentro de la app. La primera vez se compila, y tarda varios minutos.
+[[ -x vendor/ffmpeg/bin/ffmpeg && -x vendor/ffmpeg/bin/ffprobe ]] || ./scripts/build-ffmpeg.sh
+mkdir -p "$APP/Contents/Helpers" "$APP/Contents/Resources"
+cp vendor/ffmpeg/bin/ffmpeg vendor/ffmpeg/bin/ffprobe "$APP/Contents/Helpers/"
+cp -R vendor/ffmpeg/licenses "$APP/Contents/Resources/Licencias"
+cp Resources/AppIcon.icns "$APP/Contents/Resources/"
+cp LICENSE "$APP/Contents/Resources/Licencias/justtools.txt"
+
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-  <key>CFBundleIdentifier</key><string>local.toolbar.monitor</string>
-  <key>CFBundleName</key><string>Toolbar</string>
-  <key>CFBundleExecutable</key><string>Toolbar</string>
+  <key>CFBundleIdentifier</key><string>io.github.xwesko.justtools</string>
+  <key>CFBundleName</key><string>JustTools</string>
+  <key>CFBundleExecutable</key><string>JustTools</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$VERSION</string>
   <key>CFBundleVersion</key><string>1</string>
@@ -33,23 +43,24 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>LSUIElement</key><true/>
 </dict></plist>
 PLIST
+codesign --force --sign - "$APP/Contents/Helpers/ffmpeg" "$APP/Contents/Helpers/ffprobe"
 codesign --force --sign - "$APP"
 echo "Listo: $PWD/$APP"
 
 if [[ "$MODE" == "--instalar" ]]; then
-  pkill -x Toolbar || true
-  rm -rf /Applications/Toolbar.app
+  pkill -x JustTools || true
+  rm -rf /Applications/JustTools.app
   cp -R "$APP" /Applications/
-  open /Applications/Toolbar.app
+  open /Applications/JustTools.app
   echo "Instalada en /Applications"
 fi
 
 if [[ "$MODE" == "--dmg" ]]; then
-  DMG="dist/Toolbar-$VERSION.dmg"
+  DMG="dist/JustTools-$VERSION.dmg"
   STAGE=$(mktemp -d)
   trap 'rm -rf "$STAGE"' EXIT
   cp -R "$APP" "$STAGE/"
   ln -s /Applications "$STAGE/Applications"
-  hdiutil create -volname Toolbar -srcfolder "$STAGE" -format UDZO -ov -quiet "$DMG"
+  hdiutil create -volname JustTools -srcfolder "$STAGE" -format UDZO -ov -quiet "$DMG"
   echo "Listo: $PWD/$DMG"
 fi

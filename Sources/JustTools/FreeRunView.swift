@@ -7,12 +7,16 @@ struct FreeRunView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(run.headline)
-                .font(run.isFinished ? .title3.weight(.semibold) : .headline)
-                .fixedSize(horizontal: false, vertical: true)
+            if let result = run.result {
+                ResultBadge(title: "Listo", amount: result.amount, caption: result.caption, isSuccess: result.amount != nil)
+                    .frame(maxWidth: .infinity)
+            } else {
+                Text("Liberando RAM…").font(.headline)
+            }
             VStack(alignment: .leading, spacing: 7) {
                 ForEach(run.steps) { stepRow($0) }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             Divider()
             if let after = run.after {
                 Grid(alignment: .trailing, horizontalSpacing: 14, verticalSpacing: 5) {

@@ -11,7 +11,7 @@ enum CachePurger {
             // Funciona sin contraseña solo si se añadió la regla opcional del README.
             if execute("/usr/bin/sudo", ["-n", "/usr/sbin/purge"]).status == 0 { return .done }
 
-            let script = "do shell script \"/usr/sbin/purge\" with prompt \"Toolbar quiere vaciar la caché de memoria.\" with administrator privileges"
+            let script = "do shell script \"/usr/sbin/purge\" with prompt \"JustTools quiere vaciar la caché de memoria.\" with administrator privileges"
             let result = execute("/usr/bin/osascript", ["-e", script])
             if result.status == 0 { return .done }
             return result.error.contains("-128") ? .cancelled : .failed(result.error)

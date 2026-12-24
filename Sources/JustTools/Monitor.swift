@@ -23,11 +23,19 @@ final class Monitor: ObservableObject {
     @Published private(set) var downloadRate: Double = 0
     @Published private(set) var uploadRate: Double = 0
     @Published private(set) var networkToday = NetworkCounters()
+    @Published private(set) var sensors: SensorReadings?
+    @Published private(set) var sensorsUnavailable = false
+    @Published private(set) var disk = DiskInfo()
+    @Published private(set) var battery: BatteryInfo?
+    @Published private(set) var network: LocalNetwork?
     @Published var sortKey: SortKey = .memory
 
     private let system = SystemSampler()
     private let processes = ProcessSampler()
-    private let network: NetworkMeter
+    private let traffic: NetworkMeter
+    private var sensorReader: SensorReader?
+    private var isFindingSensors = false
+    private var ticks = 0
     private var terminationObserver: NSObjectProtocol?
     private var timer: Timer?
     private var panelVisible = false
@@ -47,7 +55,7 @@ final class Monitor: ObservableObject {
     /// `defaults` guarda el total de red del día; nil para no guardar nada.
     /// Con `sample` muestra datos inventados y fijos, para las capturas del README.
     init(defaults: UserDefaults?, sample: Bool = false) {
-        network = NetworkMeter(defaults: defaults)
+        traffic = NetworkMeter(defaults: defaults)
         isSample = sample
         if sample {
             loadSampleData()
@@ -57,7 +65,7 @@ final class Monitor: ObservableObject {
         terminationObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.willTerminateNotification, object: nil, queue: .main
         ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.network.save() }
+            MainActor.assumeIsolated { self?.traffic.save() }
         }
         let timer = Timer(timeInterval: Self.interval, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.refresh() }
@@ -87,11 +95,35 @@ final class Monitor: ObservableObject {
             cpuHistory = (cpuHistory + [cpu]).suffix(Self.historyLength)
         }
         memory = system.memory()
-        network.sample()
-        downloadRate = network.downloadRate
-        uploadRate = network.uploadRate
-        networkToday = network.today
+        traffic.sample()
+        downloadRate = traffic.downloadRate
+        uploadRate = traffic.uploadRate
+        networkToday = traffic.today
+        refreshHardware()
         if panelVisible { apps = processes.sample() }
+    }
+
+    private func refreshHardware() {
+        // Cambian despacio: cada 30 s, o en cada lectura con el panel abierto.
+        if panelVisible || ticks % 15 == 0 {
+            disk = DiskInfo.current()
+            battery = BatteryInfo.current()
+            if panelVisible { network = LocalNetwork.current() }
+        }
+        ticks += 1
+        guard panelVisible || MenuBarItem.temperature.isEnabled else { return }
+        if let sensorReader {
+            sensors = sensorReader.read()
+        } else if !isFindingSensors, !sensorsUnavailable {
+            isFindingSensors = true
+            Task {
+                let found = await Task.detached(priority: .userInitiated) { SensorReader() }.value
+                isFindingSensors = false
+                sensorReader = found
+                sensors = found?.read()
+                sensorsUnavailable = sensors?.cpu == nil
+            }
+        }
     }
 
     /// Apps que se pueden cerrar, de mayor a menor RAM.
@@ -170,8 +202,9 @@ final class Monitor: ObservableObject {
         Task { await freeMemory(closing: [usage], purgeCache: false) }
     }
 
-    func forceQuit(_ usage: AppUsage) {
-        guard usage.canQuit, !isFreeing else { return }
+    /// Devuelve false si se canceló.
+    func forceQuit(_ usage: AppUsage) -> Bool {
+        guard usage.canQuit, !isFreeing else { return false }
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = "¿Forzar la salida de \(usage.name)?"
@@ -179,8 +212,9 @@ final class Monitor: ObservableObject {
         alert.addButton(withTitle: "Cancelar")
         alert.addButton(withTitle: "Forzar salida").hasDestructiveAction = true
         NSApp.activate(ignoringOtherApps: true)
-        guard alert.runModal() == .alertSecondButtonReturn else { return }
+        guard alert.runModal() == .alertSecondButtonReturn else { return false }
         Task { await freeMemory(closing: [usage], purgeCache: false, force: true) }
+        return true
     }
 
     private func loadSampleData() {
@@ -190,6 +224,10 @@ final class Monitor: ObservableObject {
         cpuHistory = (0..<Self.historyLength).map { 0.3 + 0.13 * sin(Double($0) / 5) + 0.07 * sin(Double($0) / 1.7) }
         memory = MemoryInfo(total: bytes(16), app: bytes(5.6), wired: bytes(2.1), compressed: bytes(1.4),
                             cached: bytes(4.2), free: bytes(2.7), swapUsed: 0, pressure: .normal)
+        sensors = SensorReadings(performance: 46.2, efficiency: 43.6, gpu: 41.8, hottest: 54.3, fans: [0, 0])
+        disk = DiskInfo(name: "Macintosh HD", total: 995_000_000_000, available: 403_000_000_000)
+        battery = BatteryInfo(fraction: 0.54, isCharging: false, isPluggedIn: false, minutes: 202)
+        network = LocalNetwork(kind: "Wi-Fi", address: "192.168.1.20")
         downloadRate = 4_800_000
         uploadRate = 620_000
         networkToday = NetworkCounters(received: 2_340_000_000, sent: 415_000_000)

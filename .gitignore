@@ -2,6 +2,7 @@
 .build/
 .swiftpm/
 dist/
+vendor/
 DerivedData/
 *.dmg
 *.pkg

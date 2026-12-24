@@ -7,7 +7,7 @@ struct ClipboardView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("Portapapeles").font(.headline)
+                Text("Copias recientes").font(.headline)
                 Spacer()
                 Button("Borrar todo") { history.clear() }.disabled(history.items.isEmpty)
             }
@@ -15,16 +15,19 @@ struct ClipboardView: View {
             if history.items.isEmpty {
                 Text("Lo que copies a partir de ahora aparecerá aquí.")
                     .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .frame(maxWidth: .infinity, minHeight: 90)
             } else {
-                ScrollView {
-                    LazyVStack(spacing: 2) {
-                        ForEach(history.items) { row($0) }
+                // Con pocas copias, la altura justa; con muchas, una lista con desplazamiento.
+                if history.items.count <= 7 {
+                    VStack(spacing: 2) { ForEach(history.items) { row($0) } }
+                } else {
+                    ScrollView {
+                        LazyVStack(spacing: 2) { ForEach(history.items) { row($0) } }
                     }
+                    .frame(height: 380)
                 }
-                .frame(maxHeight: .infinity)
             }
-            Text("Se guarda solo en memoria y se borra al salir de Toolbar.")
+            Text("Se guarda solo en memoria y se borra al salir de JustTools.")
                 .font(.caption).foregroundStyle(.secondary)
         }
         .onAppear { history.updateAccess() }
@@ -33,8 +36,8 @@ struct ClipboardView: View {
     private var permissionHint: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(history.access == .denied
-                 ? "macOS tiene bloqueado el acceso de Toolbar al portapapeles."
-                 : "macOS puede pedir permiso cada vez que copies algo. Para evitarlo, permite siempre el acceso de Toolbar en Privacidad y seguridad; aparece ahí después del primer aviso.")
+                 ? "macOS tiene bloqueado el acceso de JustTools al portapapeles."
+                 : "macOS puede pedir permiso cada vez que copies algo. Para evitarlo, permite siempre el acceso de JustTools en Privacidad y seguridad; aparece ahí después del primer aviso.")
                 .font(.caption)
                 .fixedSize(horizontal: false, vertical: true)
             Button("Abrir Privacidad y seguridad") {
