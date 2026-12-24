@@ -10,17 +10,21 @@
 
 App para la barra de menús de macOS (14 o posterior) con monitor del sistema, temperatura de la CPU,
 liberación de memoria, limpieza del disco, historial del portapapeles, modo para evitar la suspensión, conversor
-multimedia y datos para desarrolladores.
+multimedia y herramientas para desarrolladores.
 
 **[Descargar la última versión](https://github.com/xWesko/JustTools/releases/latest)**
 
 | Inicio | Monitor del sistema | Temperatura |
 |:---:|:---:|:---:|
-| <img src="docs/inicio.png" width="260" alt="Inicio con las nueve herramientas"> | <img src="docs/sistema.png" width="260" alt="CPU, memoria, disco, red y batería"> | <img src="docs/temperatura.png" width="260" alt="Temperatura de CPU y GPU, y ventiladores"> |
+| <img src="docs/inicio.png" width="260" alt="Inicio con las trece herramientas"> | <img src="docs/sistema.png" width="260" alt="CPU, memoria, disco, red y batería"> | <img src="docs/temperatura.png" width="260" alt="Temperatura de CPU y GPU, y ventiladores"> |
 
 | Liberar RAM | Limpiar unidad | Desarrollo |
 |:---:|:---:|:---:|
 | <img src="docs/liberar-ram.png" width="260" alt="Lista para elegir qué apps cerrar y liberar RAM"> | <img src="docs/limpiar-unidad.png" width="260" alt="Categorías de archivos que se pueden limpiar y su tamaño"> | <img src="docs/desarrollo.png" width="260" alt="Versiones de PHP, Node y npm, e IP local y pública"> |
+
+| Puertos en uso | Limpiar proyectos | Utilidades |
+|---|---|---|
+| <img src="docs/puertos.png" width="260" alt="Puertos en uso con el programa y la carpeta de cada uno"> | <img src="docs/proyectos.png" width="260" alt="Proyectos con carpetas que se pueden volver a crear y su tamaño"> | <img src="docs/utilidades.png" width="260" alt="JSON con formato"> |
 
 **Multimedia**
 
@@ -32,7 +36,7 @@ multimedia y datos para desarrolladores.
 
 ### Con el .dmg
 
-1. Abre `JustTools-1.5.0.dmg` y arrastra **JustTools** a **Applications**.
+1. Abre `JustTools-1.6.0.dmg` y arrastra **JustTools** a **Applications**.
 2. Expulsa el disco y abre JustTools desde Aplicaciones. No sale en el Dock: aparece en la barra de menús.
 3. Si quieres, activa «Abrir al iniciar sesión» en los Ajustes del panel (el engrane).
 
@@ -45,7 +49,7 @@ primera vez. Si confías en quien te lo dio, ve a Ajustes del Sistema > Privacid
 Requiere Xcode, python3 y pkg-config. La primera vez también compila ffmpeg, y tarda varios minutos.
 
     ./build.sh --instalar   # compila, copia a /Applications y abre la app
-    ./build.sh --dmg        # crea dist/JustTools-1.5.0.dmg (Apple Silicon e Intel)
+    ./build.sh --dmg        # crea dist/JustTools-1.6.0.dmg (Apple Silicon e Intel)
     ./build.sh              # solo compila dist/JustTools.app
 
 ### Actualizar o desinstalar
@@ -93,7 +97,35 @@ Muestra las versiones de PHP, Node y npm y tus IP, con un botón para copiar cad
 - Las versiones son las que usaría tu terminal, así que respeta ServBay, Homebrew, nvm y similares. Elige la
   carpeta de un proyecto si cambias de versión según el proyecto.
 - La IP pública se consulta en [api.ipify.org](https://www.ipify.org) solo al abrir esta pantalla o al actualizarla.
-  Es la única conexión a internet que hace JustTools.
+
+## Puertos en uso
+
+Muestra qué programa ocupa cada puerto TCP, desde qué carpeta y si otros equipos de tu red pueden verlo. Pulsa ✕ para
+cerrarlo; si no responde, puedes forzarlo. Con clic derecho lo abres en el navegador. Solo aparecen los programas de tu
+usuario, y los de macOS no se pueden cerrar desde aquí.
+
+## Limpiar proyectos
+
+Elige la carpeta donde guardas tus proyectos y marca los que quieras limpiar. Busca `node_modules`, `.next`, `.nuxt`,
+`vendor` (Composer), `Pods`, `target` (Rust), `.build` (Swift), `.venv` y `venv`.
+
+- Todo va a la **Papelera**: el espacio se recupera al vaciarla.
+- Solo aparece una carpeta si el proyecto tiene el archivo para volver a crearla, como `package.json` o `composer.json`.
+- Omite las carpetas que guardas en git y no deja marcar los proyectos en uso.
+
+## Utilidades
+
+Da formato a JSON sin cambiar el orden ni los números, lee tokens JWT (sin comprobar la firma), codifica y decodifica
+Base64, genera UUID y convierte fechas Unix. Todo se procesa en tu Mac.
+
+## Selector de color
+
+Toma un color de cualquier parte de la pantalla y lo copia en HEX. También muestra RGB, HSL y los últimos 14 colores.
+
+## Actualizaciones
+
+Una vez al día consulta en GitHub si hay una versión nueva y te avisa en Inicio; no descarga ni instala nada. Puedes
+desactivarlo en Ajustes. Esa consulta y la de la IP pública son las únicas conexiones a internet que hace JustTools.
 
 ## Liberar memoria
 
@@ -174,11 +206,12 @@ JustTools está abierta. Puedes añadir la velocidad a la barra de menús en Aju
     dist/JustTools.app/Contents/MacOS/JustTools --captura panel.png
     dist/JustTools.app/Contents/MacOS/JustTools --captura panel.png --vista drive --ejemplo
     dist/JustTools.app/Contents/MacOS/JustTools --escanear
+    dist/JustTools.app/Contents/MacOS/JustTools --proyectos ~/Sitios
     swift test
 
-`--escanear` lista lo que «Limpiar unidad» borraría, sin borrarlo. `--vista` acepta `inicio`, `biblioteca`,
+`--escanear` y `--proyectos` listan lo que se limpiaría, sin tocar nada. `--vista` acepta `inicio`, `biblioteca`,
 `ajustes`, `procesos`, `barra`, `monitor`, `temperature`, `memory`, `drive`, `clipboard`, `awake`, `network`,
-`media` y `developer`; `--ejemplo` usa datos inventados, y con
+`media`, `developer`, `ports`, `projects`, `utilities` y `color`; `--ejemplo` usa datos inventados, y con
 `--proceso` o `--resultado` muestra esas etapas.
 
 ## Licencia

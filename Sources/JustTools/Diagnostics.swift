@@ -23,6 +23,7 @@ enum Diagnostics {
             print("\(name) \(tool.version) (\(tool.path))")
         }
         print(NetworkDetails.read()?.text ?? "Sin red")
+        for entry in PortEntry.scan() { print("Puerto \(entry.port): \(entry.name) (\(entry.detail))") }
         for (name, counters) in NetworkMeter.readCounters().sorted(by: { $0.key < $1.key }) where counters.received > 0 {
             print("Red \(name): recibidos \(counters.received), enviados \(counters.sent)")
         }
@@ -45,6 +46,14 @@ enum Diagnostics {
             for (name, size) in result.busy.sorted(by: { $0.value > $1.value }) {
                 print("      omitido, app abierta: \(name) \(formatTraffic(Double(size)))")
             }
+        }
+    }
+
+    /// Lista lo que «Limpiar proyectos» encontraría en una carpeta. Solo lee.
+    static func printProjects(in folder: URL) {
+        for project in ProjectEngine(root: folder).scan() {
+            print("\(formatTraffic(Double(project.size)))\t\(project.lastUsed.formatted(date: .numeric, time: .omitted))\t\(project.isInUse ? "en uso" : "-")\t"
+                + "\(project.url.path): \(project.artifacts.map(\.url.lastPathComponent).joined(separator: ", "))")
         }
     }
 
@@ -98,6 +107,7 @@ enum Diagnostics {
         RunLoop.main.run(until: Date().addingTimeInterval(sample ? 0 : 9))
         render(PanelView(monitor: monitor, keepAwake: KeepAwake(), clipboard: clipboard, cleaner: cleaner,
                                                           developer: DeveloperInfo(defaults: nil, sample: sample),
+                                                          models: ToolModels(defaults: nil, sample: sample),
                                                           navigator: PanelNavigator(route: route), memorySelection: sample ? [1, 2] : []), to: path)
     }
 

@@ -22,6 +22,7 @@ struct PanelView: View {
     let clipboard: ClipboardHistory
     let cleaner: DriveCleaner
     let developer: DeveloperInfo
+    let models: ToolModels
     @ObservedObject var navigator: PanelNavigator
     /// Apps marcadas de inicio en «Liberar RAM» (solo para las capturas).
     var memorySelection: Set<pid_t> = []
@@ -90,10 +91,10 @@ struct PanelView: View {
     private var content: some View {
         switch route {
         case .dashboard, .library:
-            HomeView(monitor: monitor, keepAwake: keepAwake, cleaner: cleaner,
+            HomeView(monitor: monitor, keepAwake: keepAwake, cleaner: cleaner, projects: models.projects, updates: models.updates,
                      showsLibrary: route == .library) { open(.tool($0)) }
         case .processes: ProcessesView(monitor: monitor) { open(.tool(.memory)) }
-        case .settings: SettingsView(monitor: monitor)
+        case .settings: SettingsView(monitor: monitor, updates: models.updates)
         case .tool(.monitor): MonitorView(monitor: monitor, open: open)
         case .tool(.temperature): TemperatureView(monitor: monitor)
         case .tool(.developer): DeveloperView(info: developer)
@@ -102,6 +103,10 @@ struct PanelView: View {
         case .tool(.clipboard): ClipboardView(history: clipboard)
         case .tool(.awake): KeepAwakeView(keepAwake: keepAwake)
         case .tool(.network): NetworkView(monitor: monitor)
+        case .tool(.ports): PortsView(ports: models.ports, isVisible: monitor.panelVisible)
+        case .tool(.projects): ProjectsView(cleaner: models.projects)
+        case .tool(.utilities): UtilitiesView(sample: monitor.isSample)
+        case .tool(.color): ColorView(picker: models.colors)
         // Se abre en su propia ventana (ver `PanelNavigator.open`).
         case .tool(.media): EmptyView()
         }

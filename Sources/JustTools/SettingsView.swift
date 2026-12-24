@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @ObservedObject var monitor: Monitor
+    @ObservedObject var updates: UpdateChecker
     @AppStorage(MenuBarItem.fahrenheitKey) private var fahrenheit = false
     @State private var enabled = Set(MenuBarItem.allCases.filter(\.isEnabled))
 
@@ -32,6 +33,21 @@ struct SettingsView: View {
                 get: { monitor.opensAtLogin }, set: { monitor.setOpensAtLogin($0) }))
                 .toggleStyle(.checkbox)
             if let message = monitor.message { Text(message).font(.caption).foregroundStyle(.secondary) }
+            Divider()
+            Toggle("Avisar si hay una versión nueva", isOn: Binding(get: { updates.isEnabled }, set: { updates.isEnabled = $0 }))
+                .toggleStyle(.checkbox)
+                .help("Consulta GitHub una vez al día. No instala nada.")
+            HStack {
+                Text(updates.available.map { "Disponible: \($0.version)" } ?? updates.status ?? "Versión \(updates.current)")
+                    .font(.caption).foregroundStyle(.secondary)
+                Spacer()
+                if let release = updates.available {
+                    Button("Descargar") { NSWorkspace.shared.open(release.page) }
+                } else {
+                    Button(updates.isChecking ? "Buscando…" : "Buscar ahora") { Task { await updates.check() } }.disabled(updates.isChecking)
+                }
+            }
+            .controlSize(.small)
             Divider()
             HStack {
                 if let licenses = Bundle.main.url(forResource: "Licencias", withExtension: nil) {

@@ -36,20 +36,25 @@ final class StatusController: NSObject, NSPopoverDelegate {
     private let monitor: Monitor
     private let keepAwake: KeepAwake
     private let media: MediaQueue
+    private let models: ToolModels
     private var mediaWindow: NSWindow?
     private var lastLabel: (entries: [MenuBarLabel.Entry], isAwake: Bool)?
     private var subscriptions: Set<AnyCancellable> = []
 
     init(monitor: Monitor, keepAwake: KeepAwake, clipboard: ClipboardHistory, cleaner: DriveCleaner, developer: DeveloperInfo,
-         media: MediaQueue) {
+         media: MediaQueue, models: ToolModels) {
         self.monitor = monitor
         self.keepAwake = keepAwake
         self.media = media
+        self.models = models
         super.init()
         navigator.openMedia = { [weak self] in self?.showMedia() }
+        models.colors.willPick = { [weak self] in self?.popover.performClose(nil) }
+        models.colors.didPick = { [weak self] in self?.show() }
+        models.updates.checkIfNeeded()
 
         let panel = PanelView(monitor: monitor, keepAwake: keepAwake, clipboard: clipboard, cleaner: cleaner,
-                              developer: developer, navigator: navigator)
+                              developer: developer, models: models, navigator: navigator)
         let controller = NSHostingController(rootView: panel)
         controller.sizingOptions = .preferredContentSize
         popover.contentViewController = controller
@@ -99,7 +104,10 @@ final class StatusController: NSObject, NSPopoverDelegate {
         return window
     }
 
-    func popoverWillShow(_ notification: Notification) { monitor.setPanelVisible(true) }
+    func popoverWillShow(_ notification: Notification) {
+        monitor.setPanelVisible(true)
+        models.updates.checkIfNeeded()
+    }
     func popoverDidClose(_ notification: Notification) { monitor.setPanelVisible(false) }
 
     private func updateLabel() {

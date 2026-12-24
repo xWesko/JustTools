@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-VERSION=1.5.0
+VERSION=1.6.0
 MODE="${1:-}"
 case "$MODE" in
   ""|--instalar) BUILD=(swift build -c release) ;;

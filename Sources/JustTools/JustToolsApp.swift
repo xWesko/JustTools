@@ -8,6 +8,8 @@ enum Main {
             Diagnostics.printReport()
         } else if arguments.contains("--escanear") {
             Diagnostics.printDriveScan()
+        } else if let index = arguments.firstIndex(of: "--proyectos"), index + 1 < arguments.count {
+            Diagnostics.printProjects(in: URL(fileURLWithPath: arguments[index + 1]))
         } else if let index = arguments.firstIndex(of: "--captura"), index + 1 < arguments.count {
             let view = arguments.firstIndex(of: "--vista").flatMap { $0 + 1 < arguments.count ? arguments[$0 + 1] : nil }
             Diagnostics.renderPanel(to: arguments[index + 1], view: view ?? "inicio", sample: arguments.contains("--ejemplo"),
@@ -30,10 +32,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = Self.editMenu()
         Self.importOldSettings()
+        // Las comillas tipográficas romperían el JSON que se escribe en «Utilidades».
+        for key in ["NSAutomaticQuoteSubstitutionEnabled", "NSAutomaticDashSubstitutionEnabled"] { UserDefaults.standard.set(false, forKey: key) }
         let clipboard = ClipboardHistory(pasteboard: .general)
         clipboard.startWatching()
         controller = StatusController(monitor: Monitor(defaults: .standard), keepAwake: KeepAwake(), clipboard: clipboard,
-                                      cleaner: DriveCleaner(), developer: DeveloperInfo(defaults: .standard), media: media)
+                                      cleaner: DriveCleaner(), developer: DeveloperInfo(defaults: .standard), media: media,
+                                      models: ToolModels(defaults: .standard))
     }
 
     /// No deja un ffmpeg trabajando sin la app.

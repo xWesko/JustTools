@@ -48,7 +48,7 @@ final class ProcessSampler {
         var currentCPU: [pid_t: UInt64] = [:]
         var groups: [pid_t: (memory: UInt64, ticks: UInt64)] = [:]
 
-        for pid in allPIDs() {
+        for pid in ProcessPaths.all() {
             guard let usage = usage(of: pid) else { continue }
             let ticks = usage.ri_user_time + usage.ri_system_time
             currentCPU[pid] = ticks
@@ -67,12 +67,6 @@ final class ProcessSampler {
             return AppUsage(id: pid, name: app?.localizedName ?? processName(pid), memory: group.memory,
                             cpu: elapsed > 0 ? Double(group.ticks) / elapsed : nil, app: app)
         }
-    }
-
-    private func allPIDs() -> [pid_t] {
-        var pids = [pid_t](repeating: 0, count: Int(proc_listallpids(nil, 0)) + 64)
-        let count = proc_listallpids(&pids, Int32(pids.count * MemoryLayout<pid_t>.stride))
-        return pids.prefix(max(0, Int(count))).filter { $0 > 0 }
     }
 
     private func usage(of pid: pid_t) -> rusage_info_v4? {

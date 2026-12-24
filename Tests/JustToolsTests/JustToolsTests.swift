@@ -179,7 +179,8 @@ final class PanelSizeTests: XCTestCase {
         cleaner.loadSample(.ready)
         let controller = StatusController(monitor: Monitor(defaults: nil, sample: true), keepAwake: KeepAwake(),
                                           clipboard: ClipboardHistory(pasteboard: pasteboard), cleaner: cleaner,
-                                          developer: DeveloperInfo(defaults: nil, sample: true), media: MediaQueue(tools: nil))
+                                          developer: DeveloperInfo(defaults: nil, sample: true), media: MediaQueue(tools: nil),
+                                          models: ToolModels(defaults: nil, sample: true))
         controller.popover.behavior = .applicationDefined
         controller.popover.animates = false
         defer {
