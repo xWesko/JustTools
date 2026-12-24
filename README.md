@@ -2,6 +2,7 @@
 
 [![Versión](https://img.shields.io/github/v/release/xWesko/JustTools?label=versi%C3%B3n&color=orange)](https://github.com/xWesko/JustTools/releases/latest)
 [![Descargas](https://img.shields.io/github/downloads/xWesko/JustTools/total?label=descargas&color=brightgreen)](https://github.com/xWesko/JustTools/releases)
+[![Licencia](https://img.shields.io/badge/licencia-MIT-blue)](LICENSE)
 ![Plataforma](https://img.shields.io/badge/plataforma-macOS%2014%2B-lightgrey)
 [![Guía](https://img.shields.io/badge/gu%C3%ADa-instalar-yellow)](#instalar)
 
@@ -95,3 +96,7 @@ Toolbar está abierta. «Ver en la barra» añade la velocidad a la barra de men
     swift test
 
 Con `--ejemplo` la captura usa datos inventados; con `--liberar` muestra la lista de Liberar RAM.
+
+## Licencia
+
+[MIT](LICENSE)
