@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-VERSION=1.4.0
+VERSION=1.5.0
 MODE="${1:-}"
 case "$MODE" in
   ""|--instalar) BUILD=(swift build -c release) ;;
@@ -41,6 +41,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleDevelopmentRegion</key><string>es</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSUIElement</key><true/>
+  <key>NSLocationWhenInUseUsageDescription</key><string>macOS lo exige para mostrar la MAC en uso, el nombre de tu red Wi-Fi, el BSSID y el país. JustTools no consulta tu ubicación.</string>
 </dict></plist>
 PLIST
 codesign --force --sign - "$APP/Contents/Helpers/ffmpeg" "$APP/Contents/Helpers/ffprobe"

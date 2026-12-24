@@ -267,6 +267,33 @@ final class HardwareTests: XCTestCase {
     }
 }
 
+final class NetworkDetailsTests: XCTestCase {
+    func testPrefersReachableIPv6AndSpotsPrivateMAC() {
+        XCTAssertEqual(NetworkDetails.preferred(["fe80::1", "2001:db8::1"]), "2001:db8::1")
+        XCTAssertEqual(NetworkDetails.preferred(["fe80::1"]), "fe80::1")
+        XCTAssertNil(NetworkDetails.preferred([]))
+        XCTAssertNil(NetworkDetails.visible(mac: "02:00:00:00:00:00"))
+        XCTAssertTrue(NetworkDetails.isPrivate(mac: "22:8c:43:00:00:00"))
+        XCTAssertFalse(NetworkDetails.isPrivate(mac: "3c:22:fb:00:00:00"))
+    }
+
+    func testTextListsEveryKnownValueAndSkipsHiddenOnes() {
+        XCTAssertEqual(NetworkDetails.sample.text.split(separator: "\n").count, 16)
+        var details = NetworkDetails.sample
+        details.wifi?.name = nil
+        details.wifi?.bssid = nil
+        XCTAssertFalse(details.text.contains("BSSID"))
+        XCTAssertTrue(details.text.contains("Dirección MAC: 02:00:5e:10:20:30"))
+    }
+
+    func testReadsThisMac() throws {
+        guard let details = NetworkDetails.read() else { throw XCTSkip("Sin red") }
+        XCTAssertNotNil(DeveloperInfo.validAddress(details.ipv4))
+        XCTAssertEqual(try XCTUnwrap(details.factoryMAC).count, 17)
+        XCTAssertNotEqual(details.mac, "02:00:00:00:00:00")
+    }
+}
+
 final class DeveloperInfoTests: XCTestCase {
     func testParsesOnlyMarkedLines() {
         let output = "Bienvenido\n@@php|8.4.3|/a/php\n\n@@node|v24.2.0|/b/node\n@@npm||/b/npm\n@@otro|1|/x\nfin"

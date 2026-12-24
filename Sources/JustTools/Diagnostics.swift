@@ -22,6 +22,7 @@ enum Diagnostics {
         for (name, tool) in DeveloperInfo.queryShell(in: URL(fileURLWithPath: FileManager.default.currentDirectoryPath)) {
             print("\(name) \(tool.version) (\(tool.path))")
         }
+        print(NetworkDetails.read()?.text ?? "Sin red")
         for (name, counters) in NetworkMeter.readCounters().sorted(by: { $0.key < $1.key }) where counters.received > 0 {
             print("Red \(name): recibidos \(counters.received), enviados \(counters.sent)")
         }

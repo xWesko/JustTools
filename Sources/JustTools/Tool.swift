@@ -29,7 +29,7 @@ enum Tool: String, CaseIterable, Identifiable {
         case .drive: "Borra registros, cachés y otros restos."
         case .clipboard: "Recupera lo último que copiaste."
         case .awake: "Mantiene encendidos el Mac y la pantalla."
-        case .network: "Velocidad actual y total del día."
+        case .network: "Velocidad, IP, dirección MAC y datos del Wi-Fi."
         }
     }
 

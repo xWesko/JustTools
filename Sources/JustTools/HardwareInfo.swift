@@ -55,6 +55,7 @@ struct BatteryInfo: Equatable {
 struct LocalNetwork: Equatable {
     var kind: String
     var address: String
+    var interface = ""
 
     /// Interfaz física en uso. Con una VPN activa se usa la física, que es la de la red local.
     static func current() -> LocalNetwork? {
@@ -79,6 +80,6 @@ struct LocalNetwork: Equatable {
         let interfaces = SCNetworkInterfaceCopyAll() as? [SCNetworkInterface] ?? []
         let kind = interfaces.first { SCNetworkInterfaceGetBSDName($0) as String? == name }
             .flatMap { SCNetworkInterfaceGetLocalizedDisplayName($0) as String? }
-        return LocalNetwork(kind: kind ?? name, address: address)
+        return LocalNetwork(kind: kind ?? name, address: address, interface: name)
     }
 }

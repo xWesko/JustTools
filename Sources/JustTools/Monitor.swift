@@ -38,8 +38,8 @@ final class Monitor: ObservableObject {
     private var ticks = 0
     private var terminationObserver: NSObjectProtocol?
     private var timer: Timer?
-    private var panelVisible = false
-    private let isSample: Bool
+    @Published private(set) var panelVisible = false
+    let isSample: Bool
 
     var isFreeing: Bool { freeRun.map { !$0.isFinished } ?? false }
 

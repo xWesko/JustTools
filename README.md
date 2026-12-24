@@ -32,7 +32,7 @@ multimedia y datos para desarrolladores.
 
 ### Con el .dmg
 
-1. Abre `JustTools-1.4.0.dmg` y arrastra **JustTools** a **Applications**.
+1. Abre `JustTools-1.5.0.dmg` y arrastra **JustTools** a **Applications**.
 2. Expulsa el disco y abre JustTools desde Aplicaciones. No sale en el Dock: aparece en la barra de menús.
 3. Si quieres, activa «Abrir al iniciar sesión» en los Ajustes del panel (el engrane).
 
@@ -45,7 +45,7 @@ primera vez. Si confías en quien te lo dio, ve a Ajustes del Sistema > Privacid
 Requiere Xcode, python3 y pkg-config. La primera vez también compila ffmpeg, y tarda varios minutos.
 
     ./build.sh --instalar   # compila, copia a /Applications y abre la app
-    ./build.sh --dmg        # crea dist/JustTools-1.4.0.dmg (Apple Silicon e Intel)
+    ./build.sh --dmg        # crea dist/JustTools-1.5.0.dmg (Apple Silicon e Intel)
     ./build.sh              # solo compila dist/JustTools.app
 
 ### Actualizar o desinstalar
@@ -153,6 +153,12 @@ Mantiene encendidos el Mac y la pantalla, sin límite o por un tiempo; aparece �
 No impide la suspensión al cerrar la tapa ni al elegir Reposo.
 
 ## Red
+
+<img src="docs/red.png" width="260" alt="Velocidad, direcciones y datos del Wi-Fi, con botones para copiar">
+
+Haz clic en cualquier dato para copiarlo, o en **Copiar todo**: IP, IPv6, router, dirección MAC, seguridad, canal, señal,
+ruido, velocidad, modo, MCS y NSS. macOS solo muestra la MAC en uso, el nombre de la red, el BSSID y el país si das permiso
+de Localización; JustTools no consulta tu ubicación.
 
 Muestra la velocidad actual y el total del día por Wi-Fi y Ethernet. El total solo cuenta mientras
 JustTools está abierta. Puedes añadir la velocidad a la barra de menús en Ajustes.
